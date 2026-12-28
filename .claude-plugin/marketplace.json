@@ -1,0 +1,27 @@
+{
+  "name": "aidiary",
+  "owner": {
+    "name": "1nfuy"
+  },
+  "description": "Weekly student diary for agent work: short, result-focused entries a teacher can read in a minute.",
+  "plugins": [
+    {
+      "name": "aidiary",
+      "source": "./",
+      "description": "Append short, result-focused entries about finished work to a weekly markdown diary for a teacher (Obsidian).",
+      "version": "1.0.0",
+      "category": "productivity",
+      "keywords": [
+        "diary",
+        "obsidian",
+        "education",
+        "markdown"
+      ],
+      "license": "MIT",
+      "homepage": "https://github.com/1nfuy/aidiary",
+      "author": {
+        "name": "1nfuy"
+      }
+    }
+  ]
+}
