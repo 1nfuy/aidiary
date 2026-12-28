@@ -1,7 +1,7 @@
 {
   "name": "aidiary",
-  "version": "1.0.0",
-  "description": "Append short, result-focused entries about finished work to a weekly markdown diary for a teacher (Obsidian).",
+  "version": "1.1.0",
+  "description": "Maintain a clean weekly markdown diary for a teacher (Obsidian): update the week's summary with the latest result instead of piling up entries.",
   "author": {
     "name": "1nfuy"
   },
