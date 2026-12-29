@@ -6,9 +6,10 @@ Usage:
 
 Checks:
   1. Header: `# Дневник · YYYY-Www` and the week line match the ISO week of --date.
-  2. The top block is two callouts: `[!info]` with the week's task, followed by
-     `[!abstract]` with the result (complete work) or `[!warning]` with
-     Done/Not done lines (incomplete work).
+  2. The top block is two or three callouts: `[!info]` with the week's task,
+     followed by `[!abstract]` with the result (complete work) or, for
+     incomplete work, `[!success]` with what works and `[!warning]` with
+     what is missing.
   3. One or more detail headings `## YYYY-MM-DD · [project · ]title` (one per
      active project), all inside the week of --date, at least one dated --date,
      with the `· not done` suffix for incomplete results.
@@ -35,7 +36,7 @@ from pathlib import Path
 
 MAX_WORDS = 350
 MAX_LINES = 30
-MAX_CALLOUTS = 3
+MAX_CALLOUTS = 4
 MAX_VISUALS = 1
 MIN_STEPS = 2
 MAX_STEPS = 5
@@ -46,9 +47,8 @@ LABELS = {
         "week_line": "Неделя",
         "task_callout": "Задача",
         "result_callout": "Результат",
+        "success_callout": "Готово",
         "warning_callout": "Не готово",
-        "done": "Готово",
-        "not_done": "Не готово",
         "b_list": "Сделано за неделю",
         "b_work": "Ход работы",
         "b_result": "Результат",
@@ -61,9 +61,8 @@ LABELS = {
         "week_line": "Week",
         "task_callout": "Task",
         "result_callout": "Result",
+        "success_callout": "Done",
         "warning_callout": "Not done",
-        "done": "Done",
-        "not_done": "Not done",
         "b_list": "Done this week",
         "b_work": "How it was made",
         "b_result": "Result",
@@ -122,12 +121,6 @@ FENCE_RE = re.compile(r"^\s*```(\w*)")
 TABLE_RE = re.compile(r"^\s*\|")
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)|!\[\[([^\]]+)\]\]")
 CYRILLIC_RE = re.compile(r"[А-Яа-яЁё]")
-
-
-def label_line_re(label: str) -> re.Pattern:
-    esc = re.escape(label)
-    # Accept "Label: text", "**Label:** text", "**Label**: text", "Label — text"
-    return re.compile(rf"^>\s*(?:\*\*)?{esc}(?::\*\*|\*\*:|:|\s+—)\s*\S")
 
 
 def detect_lang(text: str, requested: str) -> str:
@@ -213,9 +206,8 @@ def lint(text: str, date: str, diary: Path | None, lang: str) -> list[str]:
                 f"of --date {date} ({expected[0]} – {expected[1]})"
             )
 
-    # 2. Top callouts: task callout, then state callout
+    # 2. Top callouts: task callout, then state callout(s)
     incomplete = False
-    top_end = None
     if week_idx is not None:
         top_i = next_nonempty(lines, week_idx + 1)
     else:
@@ -248,11 +240,10 @@ def lint(text: str, date: str, diary: Path | None, lang: str) -> list[str]:
                 errors.append(
                     "second block after the task callout must be "
                     f"'[!abstract] {L['result_callout']}' or "
-                    f"'[!warning] {L['warning_callout']}' (leave a blank line between callouts)"
+                    f"'[!success] {L['success_callout']}' (leave a blank line between callouts)"
                 )
             else:
                 s_type, s_title, s_body, s_end = state
-                top_end = s_end
                 if s_type == "abstract":
                     incomplete = False
                     if s_title.casefold() != L["result_callout"].casefold():
@@ -262,21 +253,43 @@ def lint(text: str, date: str, diary: Path | None, lang: str) -> list[str]:
                         )
                     if not callout_has_text(s_body):
                         errors.append("result callout body is empty")
-                elif s_type == "warning":
+                elif s_type == "success":
                     incomplete = True
-                    if s_title.casefold() != L["warning_callout"].casefold():
+                    if s_title.casefold() != L["success_callout"].casefold():
                         errors.append(
-                            f"warning callout title must be '{L['warning_callout']}' "
+                            f"success callout title must be '{L['success_callout']}' "
                             f"(got {s_title!r})"
                         )
-                    for label in (L["done"], L["not_done"]):
-                        if not any(label_line_re(label).match(l) for l in s_body):
+                    if not callout_has_text(s_body):
+                        errors.append("success callout body is empty")
+                    warn_i = next_nonempty(lines, s_end)
+                    warn = parse_callout(lines, warn_i) if warn_i is not None else None
+                    if warn is None or warn[0] != "warning":
+                        errors.append(
+                            "success callout must be followed by "
+                            f"'[!warning] {L['warning_callout']}' (leave a blank line "
+                            "between callouts)"
+                        )
+                    else:
+                        w_type, w_title, w_body, w_end = warn
+                        if w_title.casefold() != L["warning_callout"].casefold():
                             errors.append(
-                                f"warning callout is missing a non-empty '{label}: ...' line"
+                                f"warning callout title must be '{L['warning_callout']}' "
+                                f"(got {w_title!r})"
                             )
+                        if not callout_has_text(w_body):
+                            errors.append("warning callout body is empty")
+                elif s_type == "warning":
+                    incomplete = True
+                    errors.append(
+                        "split the state into two callouts: '[!success] "
+                        f"{L['success_callout']}' with what already works, then '[!warning] "
+                        f"{L['warning_callout']}' with what is missing (leave a blank line "
+                        "between them)"
+                    )
                 else:
                     errors.append(
-                        f"state callout type must be [!abstract] or [!warning] "
+                        f"state callout type must be [!abstract] or [!success] "
                         f"(got [!{s_type}])"
                     )
 

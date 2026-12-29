@@ -29,7 +29,7 @@ The teacher reads the weekly file on screen during the student's talk (≤ 10 mi
 - The file holds **one detail section per active project** (`## YYYY-MM-DD · [<project> · ]<result name>`) — the current result of that project. Never add a second section for the same project.
 - When a new result arrives for a project, that project's old detail section disappears: its heading and a one-line essence become an item of `**Сделано за неделю**`, together with all earlier results. Details stay only for the current result.
 - `**Сделано за неделю**` keeps one line per completed result across all projects: `- YYYY-MM-DD · <result name> — <one-line essence>` (with the `<project> · ` prefix when the week has more than one project). If a result is already listed, update that line instead of adding a duplicate. An incomplete result is not listed until it is done.
-- The top callouts are always the end-of-week state: rewrite `Задача` and `Результат` (or `Готово` / `Не готово`) so they describe what works now across all projects, not what happened earlier.
+- The top callouts are always the end-of-week state: rewrite `Задача` and `Результат` (or `Готово` / `Не готово` as two callouts) so they describe what works now across all projects, not what happened earlier.
 - The feedback slot is always last and only one per file. Copy existing teacher feedback verbatim; never edit or delete it. If there is none, leave the slot empty (`>` line only).
 - Drop details that are no longer true or relevant. The file has no history beyond the one-line list.
 
@@ -70,7 +70,7 @@ Current result is complete:
 >
 ```
 
-Current result is not finished — use the warning callout as the second callout instead of the abstract one, add `· не готово` to the section heading, and do not add the result to `**Сделано за неделю**` yet (`**Результат**` becomes optional, `**Ход работы**` and `**Демо**` still show what the student did and what already works):
+Current result is not finished — use the success and warning callouts as the second and third callout instead of the abstract one, add `· не готово` to the section heading, and do not add the result to `**Сделано за неделю**` yet (`**Результат**` becomes optional, `**Ход работы**` and `**Демо**` still show what the student did and what already works):
 
 ```markdown
 # Дневник · YYYY-Www
@@ -80,9 +80,11 @@ Current result is not finished — use the warning callout as the second callout
 > [!info] Задача
 > <one sentence: the week's project(s) or assignment>
 
+> [!success] Готово
+> <what already works, including earlier results — 1–2 lines>
+
 > [!warning] Не готово
-> Готово: <what already works, including earlier results>
-> Не готово: <what is missing and what blocks it>
+> <what is missing and what blocks it — 1–2 lines>
 
 **Сделано за неделю**
 - YYYY-MM-DD · <earlier result> — <one-line essence>
@@ -99,7 +101,7 @@ Current result is not finished — use the warning callout as the second callout
 >
 ```
 
-- Use the warning variant when **any** active project result is not finished; use the abstract variant only when every active project is done.
+- Use the success + warning pair when **any** active project result is not finished; use the abstract variant only when every active project is done.
 - If a project's current result is incomplete, add `· не готово` to its heading and keep it out of `**Сделано за неделю**`; other projects' completed results stay in the list.
 - If the first result of the week is incomplete and nothing is done yet, omit `**Сделано за неделю**` entirely.
 - With more than one project, the top callouts cover all projects briefly, and each active project gets its own `##` section. The budget below is shared by the whole file: shrink sections to fit.
@@ -114,8 +116,8 @@ Entries are written in the user's language. Use these labels verbatim; the linte
 | Week line | `Неделя DD.MM.YYYY – DD.MM.YYYY` | `Week DD.MM.YYYY – DD.MM.YYYY` |
 | Task callout | `[!info] Задача` | `[!info] Task` |
 | Result callout (done) | `[!abstract] Результат` | `[!abstract] Result` |
+| State callout (done part) | `[!success] Готово` | `[!success] Done` |
 | State callout (not done) | `[!warning] Не готово` | `[!warning] Not done` |
-| State callout labels | `Готово`, `Не готово` | `Done`, `Not done` |
 | Completed list | `**Сделано за неделю**` | `**Done this week**` |
 | Work log heading | `**Ход работы**` | `**How it was made**` |
 | Detail headings | `**Результат**`, `**Демо**` | `**Result**`, `**Demo**` |
@@ -152,7 +154,7 @@ If the file is longer than one screen or most lines describe the agent's process
 
 ## Obsidian
 
-- Callout: first line `> [!type] Title`, body lines start with `> `. Only the callout types listed in the template: task callout (`[!info]`), state callout (`[!abstract]` or `[!warning]`) and the feedback slot (`[!note]`). Leave a blank line between callouts so Obsidian renders them separately. No other callouts.
+- Callout: first line `> [!type] Title`, body lines start with `> `. Only the callout types listed in the template: task callout (`[!info]`), state callouts (`[!abstract]`, or `[!success]` + `[!warning]` when something is not done) and the feedback slot (`[!note]`). Leave a blank line between callouts so Obsidian renders them separately. No other callouts.
 - Mermaid: a ` ```mermaid ` block, `flowchart LR` or `sequenceDiagram`, 3–8 nodes, no custom styles, emoji or long captions.
 - Files in backticks: `` `src/auth.py` ``. Relative markdown image links for screenshots. Wikilinks `[[note]]` only if the note really exists.
 
