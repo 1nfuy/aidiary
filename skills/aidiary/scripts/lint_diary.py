@@ -6,17 +6,22 @@ Usage:
 
 Checks:
   1. Header: `# Дневник · YYYY-Www` and the week line match the ISO week of --date.
-  2. The top callout is `[!abstract]` with Task/Result lines (complete work) or
-     `[!warning]` with Task/Done/Not done lines (incomplete work).
-  3. Exactly one detail heading `## YYYY-MM-DD · title` for --date; its title
-     carries the `· not done` suffix for incomplete work.
-  4. Required blocks are present: `**Результат**` and `**Демо**` for complete
-     work, `**Демо**` for incomplete work. The `**Сделано за неделю**` list has
-     well-formed one-line items and includes the current result only when it is
-     complete. The feedback slot exists and is the last block.
+  2. The top block is two callouts: `[!info]` with the week's task, followed by
+     `[!abstract]` with the result (complete work) or `[!warning]` with
+     Done/Not done lines (incomplete work).
+  3. One or more detail headings `## YYYY-MM-DD · [project · ]title` (one per
+     active project), all inside the week of --date, at least one dated --date,
+     with the `· not done` suffix for incomplete results.
+  4. Every detail section has a `**Ход работы**` numbered list (2–5 steps) and a
+     `**Демо**` block; `**Результат**` is required for complete results. The
+     `**Сделано за неделю**` list has well-formed one-line items and contains
+     every complete section's `date · title` (with project prefix when there is
+     more than one project), while incomplete results are not listed. The
+     feedback slot exists, is unique and is the last block.
   5. Budget: the whole file is <= 350 words and <= 30 lines, excluding code,
      tables, diagrams and images.
-  6. At most 2 callouts and at most 1 visual (mermaid, table, or image).
+  6. At most 3 callouts (task, state, feedback) and at most 1 visual (mermaid,
+     table, or image).
   7. No banned filler phrases.
   8. Every embedded image exists relative to the diary file.
 
@@ -30,20 +35,22 @@ from pathlib import Path
 
 MAX_WORDS = 350
 MAX_LINES = 30
-MAX_CALLOUTS = 2
+MAX_CALLOUTS = 3
 MAX_VISUALS = 1
+MIN_STEPS = 2
+MAX_STEPS = 5
 
 LABELS = {
     "ru": {
         "file_title": "Дневник",
         "week_line": "Неделя",
-        "abstract": "Итог недели",
-        "warning": "Не готово",
-        "task": "Задача",
-        "result": "Результат",
+        "task_callout": "Задача",
+        "result_callout": "Результат",
+        "warning_callout": "Не готово",
         "done": "Готово",
         "not_done": "Не готово",
         "b_list": "Сделано за неделю",
+        "b_work": "Ход работы",
         "b_result": "Результат",
         "b_demo": "Демо",
         "feedback": "Фидбек преподавателя",
@@ -52,13 +59,13 @@ LABELS = {
     "en": {
         "file_title": "Diary",
         "week_line": "Week",
-        "abstract": "Week summary",
-        "warning": "Not done",
-        "task": "Task",
-        "result": "Result",
+        "task_callout": "Task",
+        "result_callout": "Result",
+        "warning_callout": "Not done",
         "done": "Done",
         "not_done": "Not done",
         "b_list": "Done this week",
+        "b_work": "How it was made",
         "b_result": "Result",
         "b_demo": "Demo",
         "feedback": "Teacher feedback",
@@ -109,6 +116,8 @@ BANNED = [
 CALLOUT_RE = re.compile(r"^>\s*\[!(\w+)\]\s*(.*?)\s*$")
 BOLD_LINE_RE = re.compile(r"^\*\*(.+?)\*\*\s*:?\s*$")
 LIST_ITEM_RE = re.compile(r"^- (\d{4}-\d{2}-\d{2}) · (.+?) — (.+)$")
+NUMBERED_RE = re.compile(r"^\d+\.\s+\S")
+HEADING_RE = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s+·\s+(.+?)\s*$")
 FENCE_RE = re.compile(r"^\s*```(\w*)")
 TABLE_RE = re.compile(r"^\s*\|")
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)]+)\)|!\[\[([^\]]+)\]\]")
@@ -125,6 +134,25 @@ def detect_lang(text: str, requested: str) -> str:
     if requested in LABELS:
         return requested
     return "ru" if CYRILLIC_RE.search(text) else "en"
+
+
+def parse_callout(lines: list[str], start: int):
+    """Return (type, title, body_lines, end) or None if lines[start] is not a callout."""
+    m = CALLOUT_RE.match(lines[start])
+    if not m:
+        return None
+    end = start + 1
+    while end < len(lines) and lines[end].lstrip().startswith(">"):
+        end += 1
+    return m.group(1).lower(), m.group(2), lines[start + 1 : end], end
+
+
+def callout_has_text(body: list[str]) -> bool:
+    return any(line.lstrip().lstrip(">").strip() for line in body)
+
+
+def next_nonempty(lines: list[str], start: int) -> int | None:
+    return next((i for i in range(start, len(lines)) if lines[i].strip()), None)
 
 
 def lint(text: str, date: str, diary: Path | None, lang: str) -> list[str]:
@@ -185,123 +213,118 @@ def lint(text: str, date: str, diary: Path | None, lang: str) -> list[str]:
                 f"of --date {date} ({expected[0]} – {expected[1]})"
             )
 
-    # 2. Top callout
-    top_i = None
+    # 2. Top callouts: task callout, then state callout
+    incomplete = False
+    top_end = None
     if week_idx is not None:
-        top_i = next((i for i in range(week_idx + 1, len(lines)) if lines[i].strip()), None)
+        top_i = next_nonempty(lines, week_idx + 1)
+    else:
+        top_i = None
     if top_i is None:
-        errors.append("missing top callout after the week line")
-        return errors
-
-    top = CALLOUT_RE.match(lines[top_i])
-    if not top:
-        errors.append(
-            "the first block after the week line must be a callout "
-            f"('> [!abstract] {L['abstract']}' or '> [!warning] {L['warning']}')"
-        )
-        return errors
-
-    top_type, top_title = top.group(1).lower(), top.group(2)
-    callout_lines: list[str] = []
-    j = top_i
-    while j < len(lines) and lines[j].lstrip().startswith(">"):
-        callout_lines.append(lines[j])
-        j += 1
-
-    if top_type == "warning":
-        incomplete = True
-        if top_title.casefold() != L["warning"].casefold():
-            errors.append(
-                f"warning callout title must be '{L['warning']}' (got {top_title!r})"
-            )
-        required = [L["task"], L["done"], L["not_done"]]
-    elif top_type == "abstract":
-        incomplete = False
-        if top_title.casefold() != L["abstract"].casefold():
-            errors.append(
-                f"top callout title must be '{L['abstract']}' (got {top_title!r})"
-            )
-        required = [L["task"], L["result"]]
+        errors.append("missing top callouts after the week line")
     else:
-        errors.append(
-            f"top callout type must be [!abstract] or [!warning] (got [!{top_type}])"
-        )
-        return errors
-
-    for label in required:
-        if not any(label_line_re(label).match(l) for l in callout_lines):
-            errors.append(f"top callout is missing a non-empty '{label}: ...' line")
-
-    # 3. Detail heading
-    heading_re = re.compile(r"^##\s+(\d{4}-\d{2}-\d{2})\s+·\s+(.+?)\s*$")
-    headings = [
-        (i, heading_re.match(lines[i]))
-        for i in range(len(lines))
-        if lines[i].startswith("## ")
-    ]
-    if len(headings) != 1:
-        errors.append(
-            f"file must contain exactly one detail heading '## YYYY-MM-DD · title' "
-            f"(found {len(headings)})"
-        )
-        clean_title = None
-    else:
-        h_idx, hm = headings[0]
-        if not hm:
+        task = parse_callout(lines, top_i)
+        if task is None:
             errors.append(
-                f"detail heading must match '## YYYY-MM-DD · title' "
-                f"(got: {lines[h_idx]!r})"
+                "the first block after the week line must be the task callout "
+                f"('> [!info] {L['task_callout']}')"
             )
-            clean_title = None
         else:
-            h_date, h_title = hm.group(1), hm.group(2)
-            if h_date != date:
-                errors.append(f"detail heading date {h_date} does not match --date {date}")
-            suffix_re = re.compile(
-                rf"·\s*{re.escape(L['suffix'])}\s*$", re.IGNORECASE
-            )
-            has_suffix = bool(suffix_re.search(h_title))
-            clean_title = suffix_re.sub("", h_title).strip(" ·")
-            if not clean_title:
-                errors.append("detail heading title is empty")
-                clean_title = None
+            t_type, t_title, t_body, t_end = task
+            if t_type != "info":
+                errors.append(
+                    f"task callout type must be [!info] (got [!{t_type}])"
+                )
+            if t_title.casefold() != L["task_callout"].casefold():
+                errors.append(
+                    f"task callout title must be '{L['task_callout']}' (got {t_title!r})"
+                )
+            if not callout_has_text(t_body):
+                errors.append("task callout body is empty")
+
+            state_i = next_nonempty(lines, t_end)
+            state = parse_callout(lines, state_i) if state_i is not None else None
+            if state is None:
+                errors.append(
+                    "second block after the task callout must be "
+                    f"'[!abstract] {L['result_callout']}' or "
+                    f"'[!warning] {L['warning_callout']}' (leave a blank line between callouts)"
+                )
             else:
-                if len(clean_title.split()) > 8:
+                s_type, s_title, s_body, s_end = state
+                top_end = s_end
+                if s_type == "abstract":
+                    incomplete = False
+                    if s_title.casefold() != L["result_callout"].casefold():
+                        errors.append(
+                            f"result callout title must be '{L['result_callout']}' "
+                            f"(got {s_title!r})"
+                        )
+                    if not callout_has_text(s_body):
+                        errors.append("result callout body is empty")
+                elif s_type == "warning":
+                    incomplete = True
+                    if s_title.casefold() != L["warning_callout"].casefold():
+                        errors.append(
+                            f"warning callout title must be '{L['warning_callout']}' "
+                            f"(got {s_title!r})"
+                        )
+                    for label in (L["done"], L["not_done"]):
+                        if not any(label_line_re(label).match(l) for l in s_body):
+                            errors.append(
+                                f"warning callout is missing a non-empty '{label}: ...' line"
+                            )
+                else:
                     errors.append(
-                        f"detail heading title has {len(clean_title.split())} words; "
-                        "keep it to 3–7"
-                    )
-                if incomplete and not has_suffix:
-                    errors.append(
-                        f"incomplete result needs the heading suffix '· {L['suffix']}'"
-                    )
-                if not incomplete and has_suffix:
-                    errors.append(
-                        f"heading has the '· {L['suffix']}' suffix but the top callout "
-                        "is not [!warning]"
+                        f"state callout type must be [!abstract] or [!warning] "
+                        f"(got [!{s_type}])"
                     )
 
-    # 4. Required blocks, completed list, feedback slot
+    # 3. Detail sections
+    headings = []
+    for i, line in enumerate(lines):
+        if line.startswith("## "):
+            hm = HEADING_RE.match(line)
+            headings.append((i, hm))
+    if not headings:
+        errors.append(
+            "file must contain at least one detail heading "
+            "'## YYYY-MM-DD · [project · ]title'"
+        )
+
+    feedback_re = re.compile(
+        rf"^>\s*\[!note\]\s*(?:\*\*)?{re.escape(L['feedback'])}(?:\*\*)?\s*$",
+        re.IGNORECASE,
+    )
+    feedback_idx = next(
+        (idx for idx, line in enumerate(lines) if feedback_re.match(line)), None
+    )
+    if feedback_idx is None:
+        errors.append(f"missing feedback slot '> [!note] {L['feedback']}' at the end")
+    else:
+        for line in lines[feedback_idx + 1 :]:
+            if line.strip() and not line.lstrip().startswith(">"):
+                errors.append(
+                    "feedback slot must be the last block: "
+                    f"unexpected content after it: {line.strip()!r}"
+                )
+                break
+
+    # Completed list (global block before the detail sections)
+    first_heading = headings[0][0] if headings else len(lines)
     bold_blocks: list[tuple[int, str]] = []
-    for idx, line in enumerate(lines):
-        bm = BOLD_LINE_RE.match(line)
+    for idx in range(0, first_heading):
+        bm = BOLD_LINE_RE.match(lines[idx])
         if bm:
             bold_blocks.append((idx, bm.group(1).strip().casefold()))
 
-    def block_index(label: str) -> int | None:
-        want = label.casefold()
-        return next((idx for idx, name in bold_blocks if name == want), None)
-
-    if not incomplete and block_index(L["b_result"]) is None:
-        errors.append(f"missing '**{L['b_result']}**' block")
-    if block_index(L["b_demo"]) is None:
-        errors.append(f"missing '**{L['b_demo']}**' block")
-
-    list_idx = block_index(L["b_list"])
+    list_idx = next(
+        (idx for idx, name in bold_blocks if name == L["b_list"].casefold()), None
+    )
     items: list[tuple[str, str]] = []
     if list_idx is not None:
         k = list_idx + 1
-        while k < len(lines):
+        while k < first_heading:
             s = lines[k].strip()
             if not s:
                 k += 1
@@ -324,42 +347,126 @@ def lint(text: str, date: str, diary: Path | None, lang: str) -> list[str]:
         if not items:
             errors.append(f"'**{L['b_list']}**' block has no items")
 
-    if not incomplete and clean_title:
-        if list_idx is None:
+    suffix_re = re.compile(rf"·\s*{re.escape(L['suffix'])}\s*$", re.IGNORECASE)
+    sections_with_suffix = 0
+    saw_current_date = False
+
+    for h_pos, (h_idx, hm) in enumerate(headings):
+        sec_end = (
+            headings[h_pos + 1][0]
+            if h_pos + 1 < len(headings)
+            else (feedback_idx if feedback_idx is not None and feedback_idx > h_idx else len(lines))
+        )
+        if not hm:
             errors.append(
-                f"missing '**{L['b_list']}**' block with the current result"
+                f"detail heading must match '## YYYY-MM-DD · [project · ]title' "
+                f"(got: {lines[h_idx]!r})"
             )
-        elif not any(d == date and t == clean_title for d, t in items):
+            continue
+        h_date, h_title = hm.group(1), hm.group(2)
+        try:
+            h_day = datetime.date.fromisoformat(h_date)
+        except ValueError:
+            errors.append(f"detail heading has bad date: {h_date}")
+            continue
+        h_iso = h_day.isocalendar()
+        if (h_iso.year, h_iso.week) != (iso.year, iso.week):
             errors.append(
-                f"completed list must contain '- {date} · {clean_title} — ...' "
-                "for the current result"
+                f"detail heading date {h_date} is not in week {iso.year}-W{iso.week:02d}"
             )
-    if incomplete and clean_title:
-        if any(d == date and t == clean_title for d, t in items):
+        if h_date == date:
+            saw_current_date = True
+        has_suffix = bool(suffix_re.search(h_title))
+        clean_title = suffix_re.sub("", h_title).strip(" ·")
+        if has_suffix:
+            sections_with_suffix += 1
+        if not clean_title:
+            errors.append("detail heading title is empty")
+            continue
+        if len(clean_title.split()) > 8:
             errors.append(
-                "an incomplete result must not be listed under "
-                f"'**{L['b_list']}**' yet"
+                f"detail heading title has {len(clean_title.split())} words; "
+                "keep it to 3–7 (plus project name)"
             )
 
-    feedback_re = re.compile(
-        rf"^>\s*\[!note\]\s*(?:\*\*)?{re.escape(L['feedback'])}(?:\*\*)?\s*$",
-        re.IGNORECASE,
-    )
-    feedback_idx = next(
-        (idx for idx, line in enumerate(lines) if feedback_re.match(line)), None
-    )
-    if feedback_idx is None:
-        errors.append(f"missing feedback slot '> [!note] {L['feedback']}' at the end")
-    else:
-        for line in lines[feedback_idx + 1 :]:
-            if line.strip() and not line.lstrip().startswith(">"):
-                errors.append(
-                    "feedback slot must be the last block: "
-                    f"unexpected content after it: {line.strip()!r}"
-                )
+        # Bold blocks inside this section
+        sec_blocks: list[tuple[int, str]] = []
+        for idx in range(h_idx + 1, sec_end):
+            bm = BOLD_LINE_RE.match(lines[idx])
+            if bm:
+                sec_blocks.append((idx, bm.group(1).strip().casefold()))
+
+        def sec_block(label: str) -> int | None:
+            want = label.casefold()
+            return next((idx for idx, name in sec_blocks if name == want), None)
+
+        work_idx = sec_block(L["b_work"])
+        if work_idx is None:
+            errors.append(
+                f"detail section '{h_date} · {clean_title}' is missing "
+                f"'**{L['b_work']}**' block"
+            )
+        else:
+            steps = 0
+            k = work_idx + 1
+            while k < sec_end:
+                s = lines[k].strip()
+                if not s:
+                    k += 1
+                    continue
+                if NUMBERED_RE.match(s):
+                    steps += 1
+                    k += 1
+                    continue
                 break
+            if steps < MIN_STEPS or steps > MAX_STEPS:
+                errors.append(
+                    f"detail section '{h_date} · {clean_title}' has {steps} "
+                    f"'{L['b_work']}' step(s); expected {MIN_STEPS}–{MAX_STEPS} "
+                    f"numbered items"
+                )
+        if sec_block(L["b_demo"]) is None:
+            errors.append(
+                f"detail section '{h_date} · {clean_title}' is missing "
+                f"'**{L['b_demo']}**' block"
+            )
+        if not has_suffix and sec_block(L["b_result"]) is None:
+            errors.append(
+                f"detail section '{h_date} · {clean_title}' is missing "
+                f"'**{L['b_result']}**' block"
+            )
 
-    # 5–8. Budget, visuals, banned phrases, images
+        listed = any(d == h_date and t == clean_title for d, t in items)
+        if has_suffix:
+            if listed:
+                errors.append(
+                    f"incomplete result '{h_date} · {clean_title}' must not be listed "
+                    f"under '**{L['b_list']}**' yet"
+                )
+        elif not listed:
+            if list_idx is None:
+                errors.append(
+                    f"missing '**{L['b_list']}**' block with '- {h_date} · {clean_title} — ...'"
+                )
+            else:
+                errors.append(
+                    f"completed list must contain '- {h_date} · {clean_title} — ...' "
+                    "for the current result"
+                )
+
+    if headings and not saw_current_date:
+        errors.append(f"no detail section heading has the --date {date}")
+    if incomplete and headings and sections_with_suffix == 0:
+        errors.append(
+            f"warning callout is used but no detail section has the '· {L['suffix']}' suffix"
+        )
+    if not incomplete and sections_with_suffix > 0:
+        errors.append(
+            f"a detail section has the '· {L['suffix']}' suffix but the top callouts "
+            "are not [!warning]"
+        )
+
+    # 4–8. Budget, visuals, banned phrases, images
     code_fence = None
     in_table = False
     words = 0

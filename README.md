@@ -11,9 +11,11 @@ The file never piles up entries: previous results collapse into one-line rows, s
 
 Week 28.12.2026 – 03.01.2027
 
-> [!abstract] Week summary
-> Task: Build a small Python toolkit for the student project: CSV export, API auth and a task harness.
-> Result: CSV files convert to Markdown tables, `/api/*` is closed by a Bearer token, and `harness.py` runs JSON plans and writes a report.
+> [!info] Task
+> Build a small Python toolkit for the student project: CSV export, API auth and a task harness.
+
+> [!abstract] Result
+> CSV files convert to Markdown tables, `/api/*` is closed by a Bearer token, and `harness.py` runs JSON plans and writes a report.
 
 **Done this week**
 - 2026-12-28 · CSV to Markdown table — `csv2md.py`: escapes `|`, right-aligns numeric columns, 5 tests.
@@ -22,9 +24,14 @@ Week 28.12.2026 – 03.01.2027
 
 ## 2026-12-30 · Task harness
 
+**How it was made**
+1. Student set the task: «Make a harness that runs JSON plans» — chose the plan format and `report.md`.
+2. Asked for step statuses and tests; rejected parallel runs.
+
 **Result**
-- `harness.py` — runs steps from a JSON plan (`name`, `cmd`), records exit code, duration and output.
-- `report.md` — `Step / Status / Time` table and a `Failed steps` section.
+- `harness.py` — runs steps from a JSON plan (`name`, `cmd`), records exit code, duration and output for each.
+- `report.md` — `Step / Status / Time` table plus a `Failed steps` section.
+- 4 tests: all-ok plan, failing step, continuing after a failure, empty plan (`python3 -m unittest -v`).
 
 **Demo**
 1. `python3 harness.py run plan.json` → table of three steps and `report.md` next to it.
@@ -33,9 +40,9 @@ Week 28.12.2026 – 03.01.2027
 > Good split into steps. Add a timeout per step and cover it with a test.
 ```
 
-Incomplete work uses `· not done` in the heading and a `[!warning] Not done` callout instead of the summary; it is not added to the completed list until it is finished. Full rules and templates are in [`skills/aidiary/SKILL.md`](skills/aidiary/SKILL.md); complete and incomplete samples are in [`skills/aidiary/references/example.md`](skills/aidiary/references/example.md).
+Incomplete work uses `· not done` in the heading and a `[!warning] Not done` callout as the second top callout (`Done` / `Not done` lines) instead of the result callout; it is not added to the completed list until it is finished. Full rules and templates are in [`skills/aidiary/SKILL.md`](skills/aidiary/SKILL.md); complete, incomplete and two-project samples are in [`skills/aidiary/references/example.md`](skills/aidiary/references/example.md).
 
-Labels are localized: the file uses the label set of its language (English shown above; the Russian label set is in [`skills/aidiary/SKILL.md`](skills/aidiary/SKILL.md)). The content is written in the user's language.
+Labels are localized: the file uses the label set of its language (English shown above; the Russian label set is in [`skills/aidiary/SKILL.md`](skills/aidiary/SKILL.md)). The content is written in the user's language; the skill also forbids mixing English words into a Russian entry (and vice versa).
 
 ## Installation
 
@@ -85,20 +92,22 @@ Mention the skill in the prompt, at the start or at the end:
 Build the CSV to Markdown CLI, add tests, and record the result with aidiary in diary/2026-W53.md.
 ```
 
-- If no path is given, the agent uses `<project>/diary/YYYY-Www.md` for the current ISO week (one diary per project or course).
-- The agent finishes the task, reads the existing weekly file, updates the summary and current-result section, collapses previous details into the `Done this week` list, lints the whole file and saves it.
+- If no path is given, the agent uses `~/.aidiary/weeks/YYYY-Www.md` for the current ISO week — one file per week, no matter how many projects (no `diary/` folder is created inside the project).
+- The agent finishes the task, reads the existing weekly file, updates the top two callouts and the project's current-result section (including `**How it was made**` — what the student did), collapses previous details into the `Done this week` list, lints the whole file and saves it.
 - Existing teacher feedback is kept verbatim: the save script injects it under the feedback slot and refuses if the update tries to change it.
-- Screenshots go to `<diary-folder>/assets/YYYY-MM-DD-slug.png` and are embedded with a relative link (at most one per file).
+- Screenshots go to `~/.aidiary/assets/YYYY-MM-DD-slug.png` and are embedded with a relative link (at most one per file).
 
 ## What the scripts guarantee
 
 `skills/aidiary/scripts/lint_diary.py` validates the whole weekly file before saving:
 
 - file title and week line match the ISO week of the result date;
-- top callout with the required lines, exactly one detail heading for the current result;
-- required blocks, a well-formed completed list, and the feedback slot as the last block;
+- top block: `[!info]` task callout followed by `[!abstract]` result callout or `[!warning]` Done/Not done callout;
+- one or more detail headings `## YYYY-MM-DD · [project · ]title` (one per active project), all within the week and one dated with `--date`;
+- every detail section has `**How it was made**` (2–5 numbered steps), `**Demo**`, and `**Result**` for complete results;
+- a well-formed completed list containing every complete section and no incomplete ones, and the feedback slot as the unique last block;
 - budget: at most 350 words and 30 lines (code, tables, diagrams and images excluded);
-- at most 2 callouts and 1 visual (mermaid, table or screenshot);
+- at most 3 callouts (task, state, feedback) and 1 visual (mermaid, table or screenshot);
 - no banned filler phrases (Russian and English);
 - embedded images exist relative to the diary file.
 
@@ -113,7 +122,7 @@ Build the CSV to Markdown CLI, add tests, and record the result with aidiary in 
   icon.png               plugin icon
 skills/aidiary/
   SKILL.md               skill instructions
-  references/example.md  complete and incomplete weekly samples
+  references/example.md  complete, incomplete and two-project weekly samples
   scripts/lint_diary.py  whole-file validator
   scripts/update_diary.py atomic writer with feedback protection
 ```
