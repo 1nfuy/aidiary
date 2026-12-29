@@ -49,9 +49,11 @@ Week 28.12.2026 – 03.01.2027
 > [!info] Task
 > Build a small Python toolkit for the student project: CSV export, API auth and a task harness.
 
+> [!success] Done
+> CSV export, token auth and a sequential task harness work.
+
 > [!warning] Not done
-> Done: CSV export, token auth and a sequential task harness work.
-> Not done: `harness.py --jobs N` starts steps in parallel, but output interleaves and the report order is unstable.
+> `harness.py --jobs N` starts steps in parallel, but the step output interleaves and the report row order is unstable.
 
 **Done this week**
 - 2026-12-28 · CSV to Markdown table — `csv2md.py`: escapes `|` and line breaks, right-aligns numeric columns, 5 tests.
@@ -121,10 +123,10 @@ Week 28.12.2026 – 03.01.2027
 ## What matters here
 
 - The whole file is one screen: week state, one-line progress list, and details of each active project's current result.
-- The top block is two callouts: `[!info]` with the task, then `[!abstract]` (all done) or `[!warning]` (something not done). Leave a blank line between them.
+- The top block is two or three callouts: `[!info]` with the task, then `[!abstract]` (all done) or, when something is not done, `[!success]` with what works followed by `[!warning]` with what is missing. Leave a blank line between them.
 - `**How it was made**` records what the student actually did (prompts, decisions, reviews) in 2–5 numbered steps; it is the only place the student is named.
 - When a new result arrives, the previous detail section collapses into its `**Done this week**` line.
-- An incomplete result is marked `· not done` in the heading, is not added to `**Done this week**` until it is finished, and makes the top block use `[!warning]`.
+- An incomplete result is marked `· not done` in the heading, is not added to `**Done this week**` until it is finished, and makes the top block use `[!success]` + `[!warning]`.
 - When a week has more than one project, every detail heading and completed-list row carries the `<project> · ` prefix; otherwise the prefix is omitted.
 - Teacher feedback sits in the last callout and is copied verbatim on every update; the script refuses to change it.
-- Labels are in English here; Russian files use the label table from `SKILL.md` (`Дневник`, `Задача`, `Результат`, `Не готово`, `Готово`, `Сделано за неделю`, `Ход работы`, `Демо`, `Фидбек преподавателя`).
+- Labels are in English here; Russian files use the label table from `SKILL.md` (`Дневник`, `Задача`, `Результат`, `[!success] Готово`, `[!warning] Не готово`, `Сделано за неделю`, `Ход работы`, `Демо`, `Фидбек преподавателя`).

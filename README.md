@@ -40,7 +40,7 @@ Week 28.12.2026 – 03.01.2027
 > Good split into steps. Add a timeout per step and cover it with a test.
 ```
 
-Incomplete work uses `· not done` in the heading and a `[!warning] Not done` callout as the second top callout (`Done` / `Not done` lines) instead of the result callout; it is not added to the completed list until it is finished. Full rules and templates are in [`skills/aidiary/SKILL.md`](skills/aidiary/SKILL.md); complete, incomplete and two-project samples are in [`skills/aidiary/references/example.md`](skills/aidiary/references/example.md).
+Incomplete work uses `· not done` in the heading and a `[!success] Done` callout plus a `[!warning] Not done` callout as the second and third top callouts instead of the result callout; it is not added to the completed list until it is finished. Full rules and templates are in [`skills/aidiary/SKILL.md`](skills/aidiary/SKILL.md); complete, incomplete and two-project samples are in [`skills/aidiary/references/example.md`](skills/aidiary/references/example.md).
 
 Labels are localized: the file uses the label set of its language (English shown above; the Russian label set is in [`skills/aidiary/SKILL.md`](skills/aidiary/SKILL.md)). The content is written in the user's language; the skill also forbids mixing English words into a Russian entry (and vice versa).
 
@@ -102,7 +102,7 @@ Build the CSV to Markdown CLI, add tests, and record the result with aidiary in 
 `skills/aidiary/scripts/lint_diary.py` validates the whole weekly file before saving:
 
 - file title and week line match the ISO week of the result date;
-- top block: `[!info]` task callout followed by `[!abstract]` result callout or `[!warning]` Done/Not done callout;
+- top block: `[!info]` task callout followed by `[!abstract]` result callout or `[!success]` Done callout + `[!warning]` Not done callout;
 - one or more detail headings `## YYYY-MM-DD · [project · ]title` (one per active project), all within the week and one dated with `--date`;
 - every detail section has `**How it was made**` (2–5 numbered steps), `**Demo**`, and `**Result**` for complete results;
 - a well-formed completed list containing every complete section and no incomplete ones, and the feedback slot as the unique last block;
